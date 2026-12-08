@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Degrees of Freedom | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Activity 3 · Degrees of freedom: is the puzzle well posed?</h2>
+  <p class="lede">A cube with too few fixed pieces has many solutions; a cube with contradictory pieces has none. A flowsheet is the same. Before any solver runs, count: <b>DOF = variables − independent equations − specifications</b>.</p>
+  <div class="read">Steady state, no reaction: variables = streams × C (one total flow + C−1 mole fractions each), equations = C material balances.<br>With one reaction: add 1 variable (extent of reaction ξ).</div>
+</div>
+<div class="panel"><div id="prob"></div></div>
+<div class="panel"><h3>Score</h3><p class="score" id="sc">0 correct</p><p class="note">New problems are generated each time. Aim for 5 in a row.</p></div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('Degrees of Freedom','Count variables, equations and specifications before you press Run.');</script>
+<script>
+let streak = 0, right = 0, cur;
+const UNITS = [
+  { name: 'mixer', s: 3, desc: 'a mixer with 2 inlet streams and 1 outlet stream' },
+  { name: 'splitter-free separator', s: 3, desc: 'a separator with 1 feed and 2 product streams (treat compositions of all streams as free variables)' },
+  { name: 'column', s: 4, desc: 'a distillation column with 1 feed, a distillate, a bottoms and a side draw' },
+  { name: 'reactor', s: 2, desc: 'a reactor with 1 feed and 1 product', rxn: true },
+  { name: 'reactor+sep', s: 3, desc: 'a reactor followed by a separator, treated as one box with 1 feed and 2 products', rxn: true }
+];
+function gen() {
+  const u = LAB.pick(UNITS), C = LAB.pick([2, 3, 3, 4]);
+  const vars = u.s * C + (u.rxn ? 1 : 0), eq = C, base = vars - eq;
+  const K = Math.max(0, base + LAB.pick([-2, -1, 0, 0, 0, 1, 2]));
+  cur = { u, C, vars, eq, K, dof: vars - eq - K };
+  const box = document.getElementById('prob');
+  box.innerHTML = `<h3>New problem</h3><p>Consider <b>${u.desc}</b> at steady state with <b>C = ${C}</b> components${u.rxn ? ' and <b>one</b> reaction' : ''}. The user specifies <b>K = ${K}</b> independent variables.</p>
+   <div class="btns"><label>Degrees of freedom: <input class="num" id="a" type="number" step="1"></label><button class="btn" id="chk">Check</button></div><div class="fb" id="fb"></div><div id="step2"></div>`;
+  document.getElementById('chk').onclick = check;
+}
+function check() {
+  const a = document.getElementById('a').value; if (a === '') return; const ok = +a === cur.dof, fb = document.getElementById('fb');
+  fb.className = 'fb ' + (ok ? 'ok' : 'bad');
+  fb.innerHTML = (ok ? 'Correct. ' : 'Not quite. ') + `Variables = ${cur.u.s}×${cur.C}${cur.u.rxn ? ' + 1' : ''} = ${cur.vars}; equations = ${cur.eq}; specs = ${cur.K}; DOF = ${cur.vars} − ${cur.eq} − ${cur.K} = <b>${cur.dof}</b>.`;
+  document.getElementById('chk').disabled = true;
+  if (ok) { right++; streak++; } else streak = 0;
+  document.getElementById('sc').textContent = `${right} correct · current streak ${streak}`; if (streak >= 5) LAB.set('dof', 1); LAB.best('dofBest', right);
+  const s2 = document.getElementById('step2');
+  s2.innerHTML = `<h3>What does this mean?</h3><div class="opts"><button data-k="0">Well posed: a unique solution (DOF = 0)</button><button data-k="1">Under-specified: infinitely many solutions (DOF &gt; 0)</button><button data-k="2">Over-specified: contradictory (DOF &lt; 0)</button></div><div class="fb" id="fb2"></div><div class="btns"><button class="btn" id="nx">Next problem</button></div>`;
+  const truth = cur.dof === 0 ? 0 : cur.dof > 0 ? 1 : 2;
+  s2.querySelectorAll('.opts button').forEach(b => b.onclick = () => { const good = +b.dataset.k === truth; b.classList.add(good ? 'ok' : 'bad'); document.getElementById('fb2').className = 'fb ' + (good ? 'ok' : 'bad'); document.getElementById('fb2').innerHTML = good ? 'Yes.' : 'Check the sign of the DOF.'; });
+  document.getElementById('nx').onclick = gen;
+}
+gen();
+</script>
+</body></html>

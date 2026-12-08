@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Cube as a System | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Activity 1 · The cube as a system</h2>
+  <p class="lede">Drag to rotate the cube. Every sticker that is not at home is an <b>unconverged variable</b>. The <b>residual</b> is the fraction of the 48 movable stickers that are out of place. Scramble it, then watch what each move does to the residual.</p>
+  <div class="grid">
+    <div><div id="view" style="width:100%;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eaf0f8"></div>
+      <div class="btns" id="moves"></div>
+      <div class="btns">
+        <label class="note">Scramble moves <select id="nscr"><option>3</option><option selected>8</option><option>15</option><option>25</option></select></label>
+        <button class="btn or" id="scr">Scramble</button>
+        <button class="btn" id="solve">Auto-solve (undo history)</button>
+        <button class="btn alt" id="reset">Reset</button>
+      </div>
+    </div>
+    <div>
+      <h3>Solver dashboard</h3>
+      <div class="read" id="read"></div>
+      <h3>Residual vs. move number</h3>
+      <canvas id="plot" width="520" height="190"></canvas>
+      <h3>Progress by layer</h3>
+      <div id="layers"></div>
+      <p class="note" id="msg"></p>
+    </div>
+  </div>
+</div>
+<div class="panel">
+  <h3>What to notice (then answer)</h3>
+  <ol>
+    <li>Scramble with 3 moves and try to solve it by hand. Your move count is your <i>iteration count</i>.</li>
+    <li>Scramble with 25 moves and press Auto-solve. The solver retraces every move backwards. That is a <b>sequential</b> strategy: follow the structure, undo each step.</li>
+    <li>Do a single move such as R. Some stickers improve, others get worse. Fixing one place can disturb another, which is what a recycle loop does to a flowsheet.</li>
+  </ol>
+  <div id="q"></div>
+</div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('The Cube as a System','Pieces are variables, moves are equations, “solved” is converged.');</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+
+const INSTANT = /instant/.test(location.search);
+const FACE = { U:[0,1,0,'#ffffff'], D:[0,-1,0,'#f4c20d'], R:[1,0,0,'#c41e3a'], L:[-1,0,0,'#ff7a1a'], F:[0,0,1,'#0a9b52'], B:[0,0,-1,'#1b5fd1'] };
+const MV = { U:['y',1,-1], D:['y',-1,1], R:['x',1,-1], L:['x',-1,1], F:['z',1,-1], B:['z',-1,1] };
+
+const view = document.getElementById('view');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeaf0f8);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100); camera.position.set(4.6, 4.2, 5.6);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); view.appendChild(renderer.domElement);
+renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;border:0';
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 5; controls.maxDistance = 14;
+scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+const dl = new THREE.DirectionalLight(0xffffff, 0.9); dl.position.set(5, 8, 6); scene.add(dl);
+
+const cubies = [], stickers = [];
+const bodyGeo = new THREE.BoxGeometry(0.97, 0.97, 0.97), bodyMat = new THREE.MeshLambertMaterial({ color: 0x15181d });
+const stGeo = new THREE.PlaneGeometry(0.82, 0.82);
+for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+  if (!x && !y && !z) continue;
+  const c = new THREE.Mesh(bodyGeo, bodyMat); c.position.set(x, y, z); scene.add(c); cubies.push(c);
+  for (const k in FACE) {
+    const [nx, ny, nz, col] = FACE[k];
+    if ((nx && nx !== x) || (ny && ny !== y) || (nz && nz !== z)) continue;
+    const m = new THREE.Mesh(stGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
+    const n = new THREE.Vector3(nx, ny, nz);
+    m.position.copy(n).multiplyScalar(0.49); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    m.userData = { n: n.clone(), home: n.clone(), center: (Math.abs(x) + Math.abs(y) + Math.abs(z)) === 1, cubie: c };
+    c.add(m); stickers.push(m);
+  }
+}
+function wnormal(s) { const v = s.userData.n.clone().applyQuaternion(s.userData.cubie.quaternion); return v.set(Math.round(v.x), Math.round(v.y), Math.round(v.z)); }
+function misplaced() { let m = 0; for (const s of stickers) { if (s.userData.center) continue; if (!wnormal(s).equals(s.userData.home)) m++; } return m; }
+function layerStats() {
+  const L = { top: [0, 0], mid: [0, 0], bot: [0, 0] };
+  for (const s of stickers) { if (s.userData.center) continue; const y = Math.round(s.userData.cubie.position.y); const k = y === 1 ? 'top' : y === 0 ? 'mid' : 'bot'; L[k][1]++; if (wnormal(s).equals(s.userData.home)) L[k][0]++; }
+  return L;
+}
+
+const pivot = new THREE.Group(); scene.add(pivot);
+let queue = [], busy = false, hist = [], series = [], moveCount = 0, scrambled = false;
+const inv = m => m.endsWith("'") ? m[0] : m + "'";
+function snap(c) { c.position.set(Math.round(c.position.x), Math.round(c.position.y), Math.round(c.position.z)); c.quaternion.normalize(); }
+function layerOf(f) { const [ax, ly] = MV[f]; return cubies.filter(c => Math.round(c.position[ax]) === ly); }
+function turn(m, done) {
+  const f = m[0], prime = m.length > 1; const [ax, , sg] = MV[f]; const ang = sg * (Math.PI / 2) * (prime ? -1 : 1);
+  const set = layerOf(f); pivot.rotation.set(0, 0, 0); pivot.updateMatrixWorld(); set.forEach(c => pivot.attach(c));
+  const finish = () => { pivot.rotation[ax] = ang; pivot.updateMatrixWorld(); set.forEach(c => { scene.attach(c); snap(c); }); pivot.rotation.set(0, 0, 0); done(); };
+  if (INSTANT) return finish();
+  const t0 = performance.now(), D = 260;
+  (function step(t) { const p = Math.min(1, (t - t0) / D); const e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; pivot.rotation[ax] = ang * e; if (p < 1) requestAnimationFrame(step); else finish(); })(t0);
+}
+function pump() {
+  if (busy || !queue.length) return; busy = true; const j = queue.shift();
+  turn(j.m, () => { busy = false; j.after && j.after(); update(); pump(); });
+}
+function doMove(m, kind) { // kind: 'user' | 'scr' | 'undo'
+  queue.push({ m, after() {
+    if (kind === 'user') { const last = hist[hist.length - 1]; if (last && last === inv(m)) hist.pop(); else hist.push(m); moveCount++; }
+    if (kind === 'scr') { hist.push(m); }
+    if (kind === 'undo') { hist.pop(); }
+    series.push(misplaced());
+  } });
+  pump();
+}
+
+const movesEl = document.getElementById('moves');
+['U', 'D', 'R', 'L', 'F', 'B'].forEach(f => [f, f + "'"].forEach(m => { const b = document.createElement('button'); b.className = 'btn alt'; b.textContent = m; b.onclick = () => doMove(m, 'user'); movesEl.appendChild(b); }));
+
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function scramble(n, seed) {
+  const r = seed != null ? rng(seed) : Math.random; let prevF = '';
+  for (let i = 0; i < n; i++) { let f; do { f = 'UDRLFB'[Math.floor(r() * 6)]; } while (f === prevF); prevF = f; doMove(r() < .5 ? f : f + "'", 'scr'); }
+  scrambled = true; moveCount = 0;
+}
+function solve() { const h = hist.slice().reverse(); h.forEach(m => doMove(inv(m), 'undo')); }
+function reset() { queue = []; busy = false; hist = []; series = [0]; moveCount = 0; scrambled = false; cubies.forEach(c => { pivot.attach(c); }); cubies.forEach(c => scene.attach(c)); location.reload(); }
+
+document.getElementById('scr').onclick = () => { if (!busy && !queue.length) { series = [misplaced()]; scramble(+document.getElementById('nscr').value); } };
+document.getElementById('solve').onclick = () => { if (!busy && !queue.length) solve(); };
+document.getElementById('reset').onclick = reset;
+
+const plot = document.getElementById('plot'), pc = plot.getContext('2d');
+function drawPlot() {
+  const W = plot.width, H = plot.height; pc.clearRect(0, 0, W, H);
+  pc.strokeStyle = '#dde3ea'; pc.fillStyle = '#5b6775'; pc.font = '12px system-ui';
+  for (let k = 0; k <= 4; k++) { const y = 14 + (H - 34) * (1 - k / 4); pc.beginPath(); pc.moveTo(40, y); pc.lineTo(W - 8, y); pc.stroke(); pc.fillText((k * 12) + '', 8, y + 4); }
+  pc.fillText('misplaced stickers', 44, 12);
+  const n = series.length; if (n < 2) { pc.fillText('Scramble the cube to start the trace', 150, H / 2); return; }
+  pc.strokeStyle = '#ff7a1a'; pc.lineWidth = 2.5; pc.beginPath();
+  series.forEach((v, i) => { const x = 40 + (W - 50) * i / Math.max(1, n - 1), y = 14 + (H - 34) * (1 - v / 48); i ? pc.lineTo(x, y) : pc.moveTo(x, y); }); pc.stroke(); pc.lineWidth = 1;
+  pc.fillText('move number →', W - 100, H - 4);
+}
+function update() {
+  const m = misplaced(), L = layerStats();
+  const res = (m / 48);
+  document.getElementById('read').innerHTML = `<b>Residual</b> = ${m} / 48 = ${res.toFixed(3)}<br><b>Status</b> = ${m === 0 ? '<span style="color:#7be0a4">CONVERGED</span>' : 'not converged'}<br><b>Moves you made</b> = ${moveCount}<br><b>Moves to retrace</b> = ${hist.length}`;
+  const bar = (n, a, b) => `<div style="margin:5px 0"><div class="note">${n}: ${a} / ${b} stickers home</div><div style="background:#e8edf3;border-radius:6px;height:12px"><div style="background:#0a9b52;height:12px;border-radius:6px;width:${b ? 100 * a / b : 0}%"></div></div></div>`;
+  document.getElementById('layers').innerHTML = bar('Top layer', ...L.top) + bar('Middle layer', ...L.mid) + bar('Bottom layer', ...L.bot);
+  document.getElementById('msg').textContent = m === 0 && scrambled ? 'Solved. The residual is zero, so the system “converged”. Notice that the history retraced every step.' : (series.length > 2 ? 'A move can fix some stickers and break others. Watch the plot: it is rarely monotone.' : '');
+  if (m === 0 && scrambled) LAB.set('cube', 1);
+  drawPlot();
+}
+function resize() { const w = view.clientWidth; renderer.setSize(w, w, false); camera.aspect = 1; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize(); series = [0]; update();
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+window.__cube = { move: m => doMove(m, 'user'), scramble, solve, misplaced, hist: () => hist.slice(), busy: () => busy || queue.length > 0, layerStats };
+
+LAB.mcq(document.getElementById('q'), [
+  { lo: 'Relate cube to simulator', q: 'In the cube analogy, what does the residual (misplaced stickers) correspond to in a flowsheet simulation?', opts: ['The mismatch in tear-stream variables between iterations', 'The cost of the plant', 'The number of unit operations', 'The user’s password'], a: 0, why: 'A solver iterates until the tear-stream residual falls below tolerance, just as a solved cube has zero misplaced stickers.' },
+  { lo: 'Relate cube to simulator', q: 'You do one move and the residual goes UP even though you were fixing something. Which flowsheet behaviour is this like?', opts: ['A recycle loop, where fixing one stream disturbs another', 'A unit with no inlet', 'A units conversion error', 'A missing thermodynamic model'], a: 0, why: 'Coupled variables mean a change in one place propagates around the loop.' },
+  { lo: 'Relate cube to simulator', q: 'Auto-solve works by retracing the scramble backwards. Which strategy is that closest to?', opts: ['Sequential: follow the structure one step at a time', 'Solving all equations at once as one big system', 'Random guessing', 'Skipping convergence checks'], a: 0, why: 'Following the sequence of steps is the sequential-modular idea.' }
+], 'cube-q', { onDone() { LAB.set('cube', 1); } });
+</script>
+</body></html>

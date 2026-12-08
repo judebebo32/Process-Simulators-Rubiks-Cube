@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choose the Strategy | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Activity 4 · Choose the solving strategy</h2>
+  <p class="lede">Pick a card, then tap the bin where it belongs. There are three strategies, just as there are three ways to approach a cube.</p>
+  <div class="btns"><span class="seg"><button class="on" data-m="sit">Situations</button><button data-m="sw">Software</button><button data-m="an">Cube analogy</button></span><button class="btn alt" id="chk">Check</button><button class="btn alt" id="rs">Restart</button><span class="score" id="sc"></span></div>
+  <div class="pool" id="pool"></div>
+  <div class="bins" id="bins"></div>
+  <div class="fb" id="fb"></div>
+</div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('Choose the Strategy','Sequential-modular, equation-oriented or simultaneous-modular?');</script>
+<script>
+const BINS = ['Sequential-modular', 'Equation-oriented', 'Simultaneous-modular'];
+const SETS = {
+  sit: [
+    ['A once-through flowsheet with a few units and a good starting guess', 0], ['You need clear, unit-by-unit error messages while learning', 0], ['A flowsheet with one small recycle and a student user', 0],
+    ['Large-scale optimization with hundreds of variables and a good initial guess', 1], ['Many nested recycles slow convergence; you want all equations solved together', 1], ['Real-time optimization that must re-solve quickly after small changes', 1],
+    ['One strongly coupled recycle loop, but the rest of the plant is easy', 2], ['You keep the familiar unit models but solve the tear loop with Newton-type steps', 2]],
+  sw: [
+    ['Aspen Plus (default mode)', 0], ['Aspen HYSYS', 0], ['CHEMCAD', 0], ['PRO/II', 0],
+    ['gPROMS', 1], ['Aspen Custom Modeler', 1], ['MATLAB / Simulink models written as equations', 1],
+    ['Aspen Plus in equation-oriented mode', 2], ['gPROMS ProcessBuilder', 2]],
+  an: [
+    ['Solve the cube layer by layer', 0], ['Each move uses the result of the last move', 0], ['Recycles need repeated passes', 0],
+    ['Treat every piece and constraint at once', 1], ['No fixed order of steps; one big system', 1],
+    ['Solve a tightly linked block of pieces together, then continue layer by layer', 2], ['Hybrid of sequence and simultaneous solving', 2]]
+};
+let mode = 'sit', cards = [], sel = null;
+function build() {
+  cards = LAB.shuffle(SETS[mode].map((c, i) => ({ t: c[0], a: c[1], bin: -1, id: i })));
+  sel = null; document.getElementById('fb').textContent = ''; render();
+}
+function render() {
+  const pool = document.getElementById('pool'), bins = document.getElementById('bins'); pool.innerHTML = ''; bins.innerHTML = '';
+  const mk = c => { const d = document.createElement('div'); d.className = 'card' + (sel === c ? ' sel' : '') + (c.res || ''); d.textContent = c.t; d.onclick = () => { sel = sel === c ? null : c; render(); }; return d; };
+  cards.filter(c => c.bin < 0).forEach(c => pool.appendChild(mk(c)));
+  if (!pool.children.length) pool.innerHTML = '<span class="note">All cards placed. Press Check.</span>';
+  BINS.forEach((n, i) => { const b = document.createElement('div'); b.className = 'bin'; b.innerHTML = `<h4>${n}</h4>`; b.onclick = e => { if (e.target.classList.contains('card')) return; if (sel) { sel.bin = i; sel.res = ''; sel = null; render(); } }; cards.filter(c => c.bin === i).forEach(c => b.appendChild(mk(c))); bins.appendChild(b); });
+}
+document.getElementById('chk').onclick = () => {
+  if (cards.some(c => c.bin < 0)) { document.getElementById('fb').className = 'fb bad'; document.getElementById('fb').textContent = 'Place every card first.'; return; }
+  let ok = 0; cards.forEach(c => { const good = c.bin === c.a; c.res = good ? ' ok' : ' bad'; if (good) ok++; });
+  const pct = Math.round(100 * ok / cards.length); document.getElementById('fb').className = 'fb ' + (pct === 100 ? 'ok' : 'bad');
+  document.getElementById('fb').innerHTML = `${ok} / ${cards.length} correct.<small>Green cards are right. Tap a red card, then a different bin, and check again. Sequential = unit by unit; equation-oriented = everything at once; simultaneous-modular = coupled blocks together.</small>`;
+  document.getElementById('sc').textContent = pct + '%'; LAB.best('strategy_' + mode, pct); if (pct === 100) LAB.set('strategy', 1); render();
+};
+document.getElementById('rs').onclick = build;
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on')); b.classList.add('on'); mode = b.dataset.m; build(); });
+build();
+</script>
+</body></html>

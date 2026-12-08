@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recycle Loop Lab | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Activity 2 · Inside the solver: the recycle loop</h2>
+  <p class="lede">A reactor converts a fraction <b>X</b> of its feed. The unconverted material goes to a separator that sends a fraction <b>φ</b> back as recycle. In a sequential simulator the recycle is a <b>tear stream</b>: guess it, calculate around the loop, compare, repeat.</p>
+  <div class="grid">
+    <div>
+      <canvas id="plot" width="620" height="340"></canvas>
+      <p class="note">Plot shows relative error of the tear stream vs. iteration (log scale). Straight line down = linear convergence.</p>
+    </div>
+    <div>
+      <label class="sl"><span class="row"><span>Reactor conversion X</span><span class="v" id="vX"></span></span><input type="range" id="X" min="0.05" max="0.95" step="0.01" value="0.60"></label>
+      <label class="sl"><span class="row"><span>Recycle fraction φ</span><span class="v" id="vP"></span></span><input type="range" id="P" min="0.05" max="0.99" step="0.01" value="0.80"></label>
+      <label class="sl"><span class="row"><span>Tolerance (relative)</span><span class="v" id="vT"></span></span><input type="range" id="T" min="-9" max="-2" step="1" value="-6"></label>
+      <div class="read" id="read"></div>
+      <table class="t" id="tab" style="margin-top:10px"></table>
+    </div>
+  </div>
+</div>
+<div class="panel">
+  <h3>Model used</h3>
+  <p>Fresh feed F = 100 kmol/h. Recycle flow R satisfies <code>R = φ(1−X)(F+R)</code>. Define the <b>loop gain</b> r = φ(1−X). Exact answer R* = rF/(1−r). Successive substitution makes the error shrink by the factor r each pass, so the iterations needed are about ln(tol/(1−r)) / ln(r), because the simulator stops when the relative change per pass drops below the tolerance. When r is close to 1 the loop is “stiff” and the simulator crawls. This is why high recycle ratios are hard for sequential-modular flowsheets.</p>
+  <h3>Try these</h3>
+  <ol><li>Set X = 0.95 and φ = 0.30. How many iterations does successive substitution need?</li>
+  <li>Set X = 0.10 and φ = 0.95. What changed, and why does Wegstein help so much?</li>
+  <li>Make r close to 1. Does Newton’s method care?</li></ol>
+</div>
+<div class="panel">
+  <h2>Predict the iterations</h2>
+  <p class="lede">A challenge, like predicting how many turns a cube needs.</p>
+  <div id="chal"></div>
+</div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('Recycle Loop Lab','Tear streams, successive substitution, Wegstein and Newton.');</script>
+<script>
+const F = 100;
+function run(X, P, tol) {
+  const r = P * (1 - X), star = r * F / (1 - r), g = x => r * (F + x), MAX = 500;
+  const out = {};
+  // successive substitution
+  let x = 0, err = [Math.abs(x - star) / star];
+  for (let k = 1; k <= MAX; k++) { x = g(x); err.push(Math.abs(x - star) / star); if (Math.abs(g(x) - x) / Math.abs(x || 1) < tol) { out.ss = { n: k, err }; break; } }
+  if (!out.ss) out.ss = { n: MAX, err, capped: true };
+  // Wegstein (bounded)
+  let x0 = 0, x1 = g(0), g0 = g(x0), g1 = g(x1); let ew = [1, Math.abs(x1 - star) / star], n = 1;
+  while (n < MAX && Math.abs(g1 - x1) / Math.abs(x1 || 1) > tol) {
+    const s = (g1 - g0) / (x1 - x0); let q = s / (s - 1); q = Math.max(-5, Math.min(0, q));
+    const xn = q * x1 + (1 - q) * g1; x0 = x1; g0 = g1; x1 = xn; g1 = g(x1); n++; ew.push(Math.abs(x1 - star) / star);
+  }
+  out.we = { n, err: ew, capped: n >= MAX };
+  // Newton on f(x)=x-g(x)
+  let xn = 0, en = [1], m = 0; while (m < 20) { const f = xn - g(xn), d = 1 - r; xn = xn - f / d; m++; en.push(Math.max(1e-16, Math.abs(xn - star) / star)); if (Math.abs(xn - g(xn)) / Math.abs(xn || 1) < tol) break; }
+  out.nw = { n: m, err: en };
+  out.r = r; out.star = star; return out;
+}
+function draw(res, tol) {
+  const c = document.getElementById('plot'), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+  const L = 54, R = 12, T = 12, B = 36, lo = -12, hi = 0;
+  g.font = '12px system-ui'; g.fillStyle = '#5b6775'; g.strokeStyle = '#e3e8ee';
+  for (let e = lo; e <= hi; e += 2) { const y = T + (H - T - B) * (hi - e) / (hi - lo); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText('1e' + e, 10, y + 4); }
+  const maxN = Math.max(5, Math.min(120, Math.max(res.ss.n, res.we.n, res.nw.n) + 2));
+  for (let k = 0; k <= maxN; k += Math.ceil(maxN / 8)) { const x = L + (W - L - R) * k / maxN; g.fillText(k, x - 4, H - 18); }
+  g.fillText('iteration', W / 2 - 20, H - 4);
+  const ty = T + (H - T - B) * (hi - Math.log10(tol)) / (hi - lo); g.strokeStyle = '#c41e3a'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(L, ty); g.lineTo(W - R, ty); g.stroke(); g.setLineDash([]); g.fillStyle = '#c41e3a'; g.fillText('tolerance', W - 70, ty - 4);
+  [[res.ss, '#1b5fd1', 'Successive substitution'], [res.we, '#0a9b52', 'Wegstein'], [res.nw, '#ff7a1a', 'Newton']].forEach(([s, col, nm], j) => {
+    g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); let started = false;
+    s.err.forEach((v, i) => { if (i > maxN) return; const e = Math.max(lo, Math.log10(Math.max(v, 1e-16))); const x = L + (W - L - R) * i / maxN, y = T + (H - T - B) * (hi - e) / (hi - lo); if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y); });
+    g.stroke(); g.lineWidth = 1; g.fillStyle = col; g.fillRect(L + 8 + j * 170, T + 4, 12, 12); g.fillStyle = '#17202c'; g.fillText(nm, L + 24 + j * 170, T + 14);
+  });
+}
+function upd() {
+  const X = +document.getElementById('X').value, P = +document.getElementById('P').value, tol = Math.pow(10, +document.getElementById('T').value);
+  document.getElementById('vX').textContent = X.toFixed(2); document.getElementById('vP').textContent = P.toFixed(2); document.getElementById('vT').textContent = tol.toExponential(0);
+  const o = run(X, P, tol), f = n => n.capped ? '>' + n.n : n.n;
+  document.getElementById('read').innerHTML = `Loop gain <b>r = φ(1−X) = ${o.r.toFixed(3)}</b><br>Converged recycle R* = <b>${o.star.toFixed(2)}</b> kmol/h<br>Predicted N ≈ ln(tol/(1−r))/ln(r) = <b>${Math.ceil(Math.log(tol/(1-o.r)) / Math.log(o.r))}</b>`;
+  document.getElementById('tab').innerHTML = `<tr><th>Method</th><th>Iterations</th></tr><tr><td>Successive substitution</td><td>${f(o.ss)}</td></tr><tr><td>Wegstein (bounded)</td><td>${f(o.we)}</td></tr><tr><td>Newton</td><td>${f(o.nw)}</td></tr>`;
+  draw(o, tol); window.__last = o;
+}
+['X', 'P', 'T'].forEach(id => document.getElementById(id).oninput = upd); upd();
+
+// challenge
+let cur;
+function newQ() {
+  const X = LAB.pick([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]), P = LAB.pick([0.3, 0.5, 0.7, 0.9, 0.95]), tol = 1e-6; const o = run(X, P, tol); cur = { X, P, n: o.ss.n };
+  const box = document.getElementById('chal');
+  box.innerHTML = `<p>Reactor conversion <b>X = ${X}</b>, recycle fraction <b>φ = ${P}</b>, tolerance 1e-6. Using successive substitution from a zero guess, about how many iterations?</p>
+   <div class="btns"><input class="num" id="ans" type="number" min="1" placeholder="iterations"><button class="btn" id="chk">Check</button><button class="btn alt" id="nxt">New problem</button></div><div class="fb" id="fbk"></div>`;
+  document.getElementById('chk').onclick = () => { const a = +document.getElementById('ans').value; const fb = document.getElementById('fbk'); const ok = Math.abs(a - cur.n) <= Math.max(2, 0.15 * cur.n); const r = cur.P * (1 - cur.X);
+    fb.className = 'fb ' + (ok ? 'ok' : 'bad'); fb.innerHTML = (ok ? 'Good. ' : 'Not quite. ') + `r = φ(1−X) = ${r.toFixed(3)}; N ≈ ln(1e-6/(1−r))/ln(r) ≈ ${(Math.log(1e-6/(1-r)) / Math.log(r)).toFixed(1)}; the simulation took ${cur.n}.<small>Answers within about 15% are accepted.</small>`; if (ok) { LAB.set('recycle', (LAB.get('recycle') || 0) + 1); } };
+  document.getElementById('nxt').onclick = newQ;
+}
+newQ();
+</script>
+</body></html>

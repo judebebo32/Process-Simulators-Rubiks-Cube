@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Final Quiz | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Final quiz and analogy match</h2>
+  <div class="btns"><span class="seg"><button class="on" data-t="quiz">Final quiz (18)</button><button data-t="match">Analogy match</button></span></div>
+  <div id="area"></div>
+</div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('Final Quiz','Eighteen questions across the five learning objectives.');</script>
+<script>
+const LO1 = 'LO1 Purpose of simulators', LO2 = 'LO2 Cube and system structure', LO3 = 'LO3 Inside the solver', LO4 = 'LO4 Solution strategies', LO5 = 'LO5 Using simulators wisely';
+const Q = [
+ { lo: LO1, q: 'Which best describes a process simulator?', opts: ['Computer-based software that connects unit operations into a plant flowsheet to model, analyse and optimise a process', 'A spreadsheet that stores plant drawings', 'A control system that runs the real plant', 'A database of chemical prices'], a: 0, why: 'Simulators virtually connect unit operations into a complete flowsheet.' },
+ { lo: LO1, q: 'Which is NOT a typical use of a process simulator?', opts: ['Troubleshooting an existing plant', 'Comparing design alternatives', 'Techno-economic analysis', 'Replacing the need to validate against real data'], a: 3, why: 'Models still need validation; a simulation approximates reality.' },
+ { lo: LO1, q: 'A simulation is best seen as…', opts: ['an approximation of reality whose reliability the user must judge', 'the truth', 'a guess with no basis', 'a legal guarantee'], a: 0, why: 'Reliability depends on models, data and assumptions.' },
+ { lo: LO2, q: 'In the cube analogy, the pieces of the cube correspond to…', opts: ['variables of the process', 'unit operations only', 'the plant budget', 'the software licence'], a: 0, why: 'Pieces = variables; moves = equations / solver steps.' },
+ { lo: LO2, q: '“Solved cube” corresponds to…', opts: ['a converged simulation', 'a scrambled flowsheet', 'a failed run', 'a new design'], a: 0, why: 'All variables satisfy all equations: converged.' },
+ { lo: LO2, q: 'A scrambled cube best matches…', opts: ['unknown or unconverged process conditions', 'a finished design', 'a validated model', 'an empty flowsheet'], a: 0, why: 'Before solving, the variables are unknown or inconsistent.' },
+ { lo: LO3, q: 'A <b>tear stream</b> is…', opts: ['a stream guessed and updated to break a recycle loop', 'a leak in a pipe', 'a stream that has no composition', 'the product stream'], a: 0, why: 'Tearing a recycle lets a sequential solver calculate around the loop iteratively.' },
+ { lo: LO3, q: 'For a recycle with loop gain r, successive substitution reduces the error each pass by about…', opts: ['the factor r, so r near 1 means slow convergence', 'a factor of 10', 'nothing', 'a factor of r², always'], a: 0, why: 'Error ≈ r^k, so iterations ≈ ln(tol)/ln(r).' },
+ { lo: LO3, q: 'Which method uses derivatives (a Jacobian) to take large steps?', opts: ['Newton’s method', 'Successive substitution', 'Random restart', 'Bisection of the flowsheet'], a: 0, why: 'Newton-type methods linearise the equations; Wegstein is a derivative-free acceleration.' },
+ { lo: LO3, q: 'Degrees of freedom equal…', opts: ['variables − independent equations − specifications', 'equations − variables', 'number of streams', 'number of units'], a: 0, why: 'DOF = 0 gives a well-posed problem.' },
+ { lo: LO3, q: 'A flowsheet analysis returns DOF = −2. This means…', opts: ['the problem is over-specified', 'it is under-specified', 'it is perfectly posed', 'it has two recycles'], a: 0, why: 'Negative DOF: more constraints than unknowns.' },
+ { lo: LO4, q: 'Layer by layer, unit by unit, is the cube’s analogue of…', opts: ['sequential-modular', 'equation-oriented', 'simultaneous-modular', 'dynamic simulation'], a: 0, why: 'Sequential-modular solves units one after another.' },
+ { lo: LO4, q: 'Which is an advantage of the equation-oriented approach?', opts: ['No directionality and recycles do not slow convergence', 'Easy diagnostics for every failure', 'No need for good initial guesses', 'It never fails'], a: 0, why: 'EO solves all equations together; the cost is the need for good initial guesses and poorer failure diagnostics.' },
+ { lo: LO4, q: 'Which is a disadvantage of sequential-modular?', opts: ['Many recycles can make convergence slow, and downstream specifications are awkward', 'It is impossible to use', 'It cannot calculate a distillation column', 'It has no software'], a: 0, why: 'Directionality and nested recycles are the classic weakness.' },
+ { lo: LO4, q: 'Simultaneous-modular (hybrid) solves…', opts: ['strongly coupled blocks, such as recycle loops, together', 'only the first unit', 'only energy balances', 'nothing until all units are removed'], a: 0, why: 'Coupled parts are solved simultaneously; the rest is handled modularly.' },
+ { lo: LO5, q: '“Garbage in = garbage out” in simulation means…', opts: ['wrong inputs or models give wrong outputs, even if the run converges', 'the simulator removes bad data', 'convergence guarantees accuracy', 'only the units matter'], a: 0, why: 'Converged does not mean correct.' },
+ { lo: LO5, q: 'Which habit shows good engineering judgement?', opts: ['Checking that results obey physics, and questioning defaults', 'Accepting any converged run', 'Using the default property method every time', 'Skipping sanity checks to save time'], a: 0, why: 'You are the engineer; the simulator is a tool.' },
+ { lo: LO5, q: 'Before building a flowsheet you should…', opts: ['understand your process: balances, reactions and operating window', 'open the software and try things', 'copy the nearest example', 'set every tolerance to its loosest value'], a: 0, why: 'Understand the process first, then simulate.' }
+];
+const PAIRS = [['Piece of the cube', 'Process variable'], ['A move or algorithm', 'Equation / solver step'], ['Solved cube', 'Converged solution'], ['Scrambled cube', 'Unknown or unconverged conditions'], ['Layer by layer', 'Sequential-modular'], ['Whole cube at once', 'Equation-oriented'], ['Blocks of coupled pieces', 'Simultaneous-modular'], ['Algorithm that keeps earlier progress', 'Numerical method that preserves convergence']];
+function match(root) {
+  const L = LAB.shuffle(PAIRS.map((p, i) => ({ t: p[0], i }))), R = LAB.shuffle(PAIRS.map((p, i) => ({ t: p[1], i })));
+  let sl = null, done = 0, tries = 0;
+  root.innerHTML = '<p class="lede">Tap a cube idea, then tap its simulator counterpart.</p><div class="grid"><div class="opts" id="L"></div><div class="opts" id="R"></div></div><div class="fb" id="f"></div>';
+  const lb = root.querySelector('#L'), rb = root.querySelector('#R'), f = root.querySelector('#f');
+  L.forEach(x => { const b = document.createElement('button'); b.textContent = x.t; b.onclick = () => { if (b.classList.contains('ok')) return; [...lb.children].forEach(y => y.style.outline = ''); sl = { x, b }; b.style.outline = '3px solid var(--o)'; }; lb.appendChild(b); });
+  R.forEach(x => { const b = document.createElement('button'); b.textContent = x.t; b.onclick = () => { if (!sl || b.classList.contains('ok')) return; tries++; if (sl.x.i === x.i) { sl.b.classList.add('ok'); b.classList.add('ok'); sl.b.style.outline = ''; sl = null; done++; if (done === PAIRS.length) { f.className = 'fb ok'; f.textContent = `All matched with ${tries - PAIRS.length} wrong tries.`; LAB.set('match', 1); } } else { b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 500); } }; rb.appendChild(b); });
+}
+const area = document.getElementById('area');
+function show(t) { area.innerHTML = '<div id="in"></div>'; const inn = document.getElementById('in'); t === 'quiz' ? LAB.mcq(inn, Q, 'quiz', { onDone(p) { LAB.set('quizDone', 1); } }) : match(inn); }
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on')); b.classList.add('on'); show(b.dataset.t); });
+show('quiz');
+</script>
+</body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Converged Is Not Correct | Process Simulators</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<main>
+<div class="panel">
+  <h2>Activity 5 · “Converged” does not mean “correct”</h2>
+  <p class="lede">A cube can look finished from one side and be wrong on the other. You are the engineer, and the simulator is only an approximation. For each case, decide what you would do.</p>
+  <div id="q"></div>
+</div>
+</main>
+<footer>Part of the short course “How Process Simulators Work: A Rubik’s Cube Analogy”.</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('Converged Is Not Correct','Sanity-check results like an engineer, not a gamer.');</script>
+<script>
+const A = ['Accept the result: the run converged', 'Investigate before using the result', 'Re-run with a looser tolerance'];
+LAB.mcq(document.getElementById('q'), [
+ { lo: 'Use simulators wisely', q: '<b>Case 1.</b> A water cooler reports “converged”. The outlet temperature is <b>higher</b> than the inlet temperature, and duty is positive (heat added).', opts: ['Accept: it converged', 'Investigate: sign convention, specifications or stream connectivity', 'Increase the tolerance'], a: 1, why: 'Convergence only means the equations were solved. A cooler that heats signals a wrong specification or sign.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 2.</b> An ethanol–water separation is modelled with the ideal-gas / ideal-solution property method. The simulation converges and shows a perfectly clean split.', opts: ['Accept: the numbers look neat', 'Investigate: ethanol–water forms an azeotrope, so you need a non-ideal activity-coefficient or equation-of-state model', 'Increase the number of stages until it improves'], a: 1, why: 'The thermodynamic model is the physics. A wrong model gives a confident wrong answer, “garbage in, garbage out”.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 3.</b> The recycle tolerance is left at a very loose value. The report says “converged in 2 iterations”.', opts: ['Great, it is fast', 'Tighten the tolerance and check that the tear stream really stopped changing', 'Nothing to do, the default is always right'], a: 1, why: 'A loose tolerance can stop the iteration while the tear stream is still moving.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 4.</b> A distillation column report shows 112 % recovery of the light component in the distillate.', opts: ['Accept: the specification was met', 'Investigate: recovery above 100 % is physically impossible', 'Round it to 100 %'], a: 1, why: 'Check inputs, basis and units. Impossible values mean a modelling or data error, not a solver success.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 5.</b> You never opened the pressure-drop or efficiency fields. The pump runs with the software’s defaults.', opts: ['Defaults are always fine', 'Use engineering judgement: check each default against the real equipment and the process', 'Delete the pump'], a: 1, why: 'Defaults are not decisions. The simulator does what you tell it, not what you meant.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 6.</b> The overall mass balance closes to 1e−9, but the outlet flow of a reactor is 5× the feed.', opts: ['Balance closes, so accept', 'Investigate: a balance can close with wrong specifications or units, so check each unit', 'Increase the recycle'], a: 1, why: 'A closed balance does not prove that the physics or the inputs are right.' },
+ { lo: 'Why simulators', q: '<b>Case 7.</b> You are asked, “How reliable is this simulation?” Which answer is best?', opts: ['It is exact because it is computer-based', 'It is an approximation of reality, so reliability depends on models, data and assumptions that I have checked', 'Reliability is the software company’s job'], a: 1, why: 'A simulation is only an approximation. Judging reliability is the user’s responsibility.' },
+ { lo: 'Use simulators wisely', q: '<b>Case 8.</b> You do not yet understand the process, but the flowsheet is easy to drag together and runs without errors.', opts: ['Proceed, as running is proof of understanding', 'Pause and study the process first: mass and energy balances, key reactions, operating windows', 'Ask the simulator what to do'], a: 1, why: 'Understand your process first. A simulator played like a video game gives answers without insight.' }
+], 'checks', { onDone() { LAB.set('checks', 1); } });
+</script>
+</body></html>

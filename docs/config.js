@@ -1,0 +1,1 @@
+window.PS_BOOK = "";

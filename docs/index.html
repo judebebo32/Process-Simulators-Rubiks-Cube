@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Process Simulators: Interactive Practice</title><link rel="stylesheet" href="lab.css">
+<style>.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.cd{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}.cd:hover{border-color:var(--navy)}.cd h3{margin:0 0 4px}.cd p{margin:0;color:var(--mut);font-size:14px}.st{float:right;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef3f8;color:var(--mut)}.st.y{background:#e8f7ee;color:#127a43}</style></head>
+<body>
+<main>
+<div class="panel"><h2>Interactive practice</h2><p class="lede">Six activities that mirror the five modules. Progress is saved in this browser only.</p>
+<div class="cards" id="cards"></div>
+<div class="btns" style="margin-top:12px"><span class="score" id="tot"></span><button class="btn alt" id="rs">Reset my progress</button></div></div>
+</main>
+<footer>Course by Jude A. Okolie · “How Process Simulators Work: A Rubik’s Cube Analogy”</footer>
+<script src="config.js"></script><script src="lab.js"></script>
+<script>LAB.header('How Process Simulators Work','Interactive practice for the Rubik’s cube analogy course.',{home:true});
+const A = [['cube.html','cube','1 · The cube as a system','Scramble a 3D cube and watch the residual. Variables, moves, convergence.'],['recycle.html','recycle','2 · Recycle loop lab','Tear streams, successive substitution, Wegstein and Newton. Predict iterations.'],['dof.html','dof','3 · Degrees of freedom','Count variables, equations and specs; is the puzzle well posed?'],['strategy.html','strategy','4 · Choose the strategy','Sequential, equation-oriented or simultaneous-modular?'],['checks.html','checks','5 · Converged is not correct','Eight sanity-check cases.'],['quiz.html','quizDone','6 · Final quiz','Eighteen questions plus an analogy match.']];
+function draw(){const c=document.getElementById('cards');c.innerHTML='';let n=0;A.forEach(a=>{const d=LAB.get(a[1]);if(d)n++;const e=document.createElement('a');e.className='cd';e.href=a[0];e.innerHTML=`<span class="st ${d?'y':''}">${d?'done':'to do'}</span><h3>${a[2]}</h3><p>${a[3]}</p>`;c.appendChild(e)});document.getElementById('tot').textContent=n+' of '+A.length+' activities done'}
+draw();document.getElementById('rs').onclick=()=>{if(confirm('Clear saved progress in this browser?')){LAB.reset();draw()}};
+</script></body></html>
