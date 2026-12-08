@@ -1,0 +1,11 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: "How Process Simulators Work: Rubik's Cube Analogy"
+  structure:
+    - type: space
+      key: space-process-simulators-course
+      title: Process Simulators Course
+      path: course
+      default: true
+      content:
+        directory: ./
